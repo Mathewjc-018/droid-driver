@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Droid driver</title>
+<meta name="claude:search" content="A phone remote control for the littleBits Droid Inventor Kit. Drive with a thumbstick drawn as a droid's dome seen from above, play the droid's built-in sounds, change its light, react to its sensor, and record and replay moves. White, blue and silver. Includes a demo mode that needs no droid.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#10151f);--ink:light-dark(#121a2b,#f1f4fa);--soft:light-dark(#566076,#a9b3c7);
+--panel:light-dark(#e9ecf1,#1d2534);--line:light-dark(#c3cad6,#38435a);
+--blue:#1c4fc4;--red:#d42a24;--dome:light-dark(#f7f8fa,#d5dae4);--rim:light-dark(#aeb6c4,#77829a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;
+-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#app{height:100%;display:grid;grid-template:auto auto minmax(0,1fr)/minmax(0,1fr)}
+header{background:var(--blue);color:#fff;display:flex;align-items:center;gap:12px;
+padding:calc(10px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px))}
+header div{flex:1}h1{font-size:20px;line-height:1.1;margin:0}#status{font-size:14px;margin:2px 0 0}
+button,select{font:inherit;color:inherit;min-height:44px;border:0;border-radius:12px;background:var(--panel);padding:8px 14px;touch-action:manipulation}
+button{font-weight:600;cursor:pointer}button:active{filter:brightness(.88)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+header button{background:#fff;color:#173f9c}
+#cockpit{padding:14px 16px 10px;display:grid;justify-items:center;gap:10px}
+#pad{position:relative;width:min(66vw,38vh,440px);min-width:190px;aspect-ratio:1;touch-action:none;cursor:grab;border-radius:50%}
+#pad>svg:first-child{width:100%;height:100%;display:block}
+#knob{position:absolute;left:33%;top:32%;width:34%;height:34%;pointer-events:none}
+#row{display:flex;gap:12px;align-items:center;width:100%;max-width:420px}
+#readout{flex:1;margin:0;font-size:15px;font-variant-numeric:tabular-nums}
+#stop{background:var(--red);color:#fff;min-width:112px;font-size:18px}
+#side{display:flex;flex-direction:column;border-top:1px solid var(--line);min-height:0}
+nav{display:flex;padding:8px 12px 0;gap:4px}
+nav button{flex:1;background:none;padding:8px 4px;color:var(--soft);border-radius:10px}
+nav button[aria-selected=true]{background:var(--blue);color:#fff}
+main{overflow-y:auto;flex:1;padding:12px 16px calc(20px + env(safe-area-inset-bottom,0px))}
+section[hidden]{display:none}
+#board{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}
+#board button{min-height:52px;padding:6px}
+h2{font-size:17px;margin:18px 0 6px}section>h2:first-child{margin-top:2px}p{margin:0 0 10px;color:var(--soft);font-size:15px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+#swatches button{width:44px;padding:0;border:2px solid var(--line);border-radius:50%}
+label{display:grid;gap:4px;padding:8px 0}label.c{display:flex;gap:12px;align-items:center;min-height:44px}
+input[type=range]{width:100%;height:36px;accent-color:var(--blue)}input[type=checkbox]{width:24px;height:24px;flex:none;accent-color:var(--blue)}
+meter{width:100%;height:20px}
+#msg{background:light-dark(#fff1c9,#4a3a0c);padding:10px 16px;font-size:15px}#msg[hidden]{display:none}
+#top{display:block}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;-webkit-user-select:text;user-select:text;background:var(--panel);border-radius:12px;padding:10px;max-height:200px;overflow:auto;margin:0}
+@media(min-width:700px) and (min-height:600px){#board{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}#board button{min-height:68px;font-size:18px}#stop{min-height:56px;min-width:150px}}
+@media(orientation:landscape) and (min-width:560px){
+#app{grid-template:auto minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr)}#top{grid-column:1/-1}
+#cockpit{align-content:center;overflow:hidden}#pad{width:min(40vw,56vh,460px);min-width:130px}
+#side{border-top:0;border-left:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="top">
+<header><div><h1>Droid driver</h1><p id="status" role="status" style="color:#fff">Not connected</p></div>
+<button id="demo">Demo</button><button id="connect">Connect</button></header>
+<div id="msg" role="alert" hidden></div>
+</div>
+<div id="cockpit">
+<div id="pad" role="application" tabindex="0" aria-label="Drive stick. Drag, or use the arrow keys.">
+<svg viewBox="0 0 200 200" aria-hidden="true">
+<circle cx="100" cy="100" r="98" fill="var(--rim)"/><circle cx="100" cy="98" r="94" fill="var(--dome)"/>
+<g fill="none" stroke="#1c4fc4"><circle cx="100" cy="98" r="80" stroke-width="16" pathLength="120" stroke-dasharray="11 4"/>
+<circle cx="100" cy="98" r="59" stroke-width="3"/></g>
+<circle cx="100" cy="98" r="50" fill="var(--rim)" opacity=".45"/>
+<path d="M100 9l7 10H93z" fill="#d42a24"/>
+</svg>
+<svg id="knob" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="53" r="46" fill="#0b1c4a" opacity=".35"/>
+<circle cx="50" cy="49" r="46" fill="#1c4fc4"/><circle cx="50" cy="49" r="31" fill="#0a0e18"/>
+<circle cx="50" cy="49" r="20" fill="#1d2740"/><circle cx="41" cy="39" r="7" fill="#fff" opacity=".85"/></svg>
+</div>
+<div id="row"><p id="readout">Stopped</p><button id="stop">Stop</button></div>
+</div>
+<div id="side">
+<nav role="tablist">
+<button role="tab" data-tab="sounds" aria-selected="true">Sounds</button><button role="tab" data-tab="moves" aria-selected="false">Moves</button><button role="tab" data-tab="extras" aria-selected="false">Extras</button><button role="tab" data-tab="setup" aria-selected="false">Setup</button>
+</nav>
+<main>
+<section id="t-sounds"><div id="board"></div></section>
+<section id="t-moves" hidden><h2>Record a routine</h2><p>Press Record, then drive and play sounds. Replay repeats it with the same timing, up to 60 seconds.</p>
+<div class="btns"><button id="rec">Record</button><button id="play">Replay</button><button id="clear">Clear</button></div><p id="recinfo" style="margin-top:10px"></p></section>
+<section id="t-extras" hidden><h2>Light</h2><div class="btns" id="swatches"></div>
+<h2>Sensor</h2><p>Needs a sensor, such as the proximity sensor, plugged into the control hub's input.</p>
+<label class="c"><input type="checkbox" id="sense">Read the sensor</label>
+<meter id="level" min="0" max="255" value="0"></meter>
+<label for="limit">Trigger level<input type="range" id="limit" min="20" max="240"></label>
+<label class="c"><input type="checkbox" id="chirp">Play a sound when triggered</label>
+<label class="c"><input type="checkbox" id="guard">Block driving forward while triggered</label></section>
+<section id="t-setup" hidden><h2>Driving</h2>
+<label for="speed"><span>Top speed <b id="speedv"></b></span><input type="range" id="speed" min="20" max="100" step="5"></label>
+<label for="trim"><span>Steering trim <b id="trimv"></b></span><input type="range" id="trim" min="-40" max="40"></label>
+<label class="c"><input type="checkbox" id="flipd">Forward and back are swapped</label>
+<label class="c"><input type="checkbox" id="flips">Left and right are swapped</label>
+<label class="c"><input type="checkbox" id="swap">Motor and steering cables are swapped</label>
+<h2>Connection log</h2><pre id="log"></pre></section>
+</main>
+</div>
+</div>
+<script>
+{
+/* ---------- Protocol: littleBits w32 Control Hub ----------
+   Frame: [command << 1] [payload length] [payload…] [CRC-16/CCITT-FALSE of payload, high byte first]
+   Worked out by github.com/meetar/littlebits-r2d2-controls and github.com/tinkertanker/DroidKit (MIT). */
+const SERVICE='d9d9e9e0-aa4e-4797-8151-cb41cedaf2ad', CONTROL='d9d9e9e1-aa4e-4797-8151-cb41cedaf2ad';
+const CMD={light:9,output:10,input:12,sound:15}, REST=137;
+const crc16=bytes=>{let c=0xffff;for(const b of bytes){c^=b<<8;for(let i=0;i<8;i++)c=(c&0x8000?(c<<1)^0x1021:c<<1)&0xffff}return c};
+const frame=(cmd,data=[])=>{const c=crc16(data);return Uint8Array.from([cmd<<1,data.length,...data,c>>8,c&255])};
+const parse=b=>{const n=b[1];if(b.length<4||b.length!==n+4)return null;const data=[...b.slice(2,2+n)],c=crc16(data);
+  return b[n+2]===c>>8&&b[n+3]===(c&255)?{cmd:b[0]>>1,data}:null};
+
+/* ---------- Settings ---------- */
+const $=id=>document.getElementById(id), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), wait=ms=>new Promise(r=>setTimeout(r,ms));
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const cfg={speed:60,trim:0,flipd:false,flips:false,swap:false,limit:128,chirp:true,guard:false,...load('droid.cfg',{})};
+const log=t=>{const e=$('log');e.textContent=(new Date().toLocaleTimeString()+'  '+t+'\n'+e.textContent).slice(0,4000)};
+const note=t=>{$('msg').textContent=t||'';$('msg').hidden=!t};
+
+/* ---------- Sending: one write at a time, newest drive value wins ---------- */
+let link=null, busy=false, fails=0;
+const slots=new Map(), sent=new Map(), sounds=[];
+const put=(key,bytes)=>{slots.set(key,bytes);pump()};
+async function pump(){
+  if(busy||!link)return; busy=true;
+  while(link&&(slots.size||sounds.length)){
+    const me=link;
+    const key=['drive','steer','sound','light','poll'].find(k=>k==='sound'?sounds.length:slots.has(k));
+    const bytes=key==='sound'?sounds.shift():slots.get(key); slots.delete(key);
+    try{
+      await Promise.race([me.write(bytes),wait(1500).then(()=>{throw Error('no answer from the droid')})]);
+      fails=0; sent.set(key,Date.now());
+    }catch(e){
+      if(me!==link)break;
+      log('Send failed: '+e.message);
+      if((key==='drive'||key==='steer')&&!slots.has(key))slots.set(key,bytes);
+      if(++fails>=6){drop('Lost contact with the droid. Connect again.');break}
+      await wait(120);
+    }
+    await wait(45);
+  }
+  busy=false; if(link&&(slots.size||sounds.length))pump();
+}
+
+/* ---------- Driving ---------- */
+let stick={x:0,y:0}, near=false, lastKey='';
+const dead=v=>Math.abs(v)<.12?0:Math.sign(v)*(Math.abs(v)-.12)/.88;
+function motion(force){
+  let y=dead(stick.y)*cfg.speed/100, x=dead(stick.x);
+  if(cfg.guard&&near&&y>0)y=0;
+  $('readout').textContent=(y?`${y>0?'Forward':'Back'} ${Math.round(Math.abs(y)*100)}%`:'Stopped')+(x?`, ${x<0?'left':'right'} ${Math.round(Math.abs(x)*100)}%`:'');
+  if(cfg.flipd)y=-y; if(cfg.flips)x=-x;
+  const mid=REST-cfg.trim;
+  const d=Math.round(y>0?REST+y*(255-REST):y<0?125+y*118:REST);
+  const s=Math.round(clamp(x<0?mid-x*(252-mid):mid-x*mid,0,255));
+  const dp=cfg.swap?1:2, sp=cfg.swap?2:1, k=[dp,d,s].join();
+  if(k===lastKey&&!force)return; lastKey=k;
+  if(!link)return;
+  put('drive',frame(CMD.output,[dp,d])); put('steer',frame(CMD.output,[sp,s]));
+}
+function setStick(x,y,from){
+  if(from!=='replay'&&playing)endReplay();
+  stick={x,y}; $('knob').style.transform=`translate(${x*98}%,${-y*98}%)`;
+  if(rec&&from!=='replay')rec.steps.push([Date.now()-rec.t0,'m',+x.toFixed(2),+y.toFixed(2)]);
+  motion();
+}
+function halt(){
+  held.clear(); finger=null; endReplay(); setStick(0,0); motion(true);
+  for(const t of [250,600])setTimeout(()=>{if(!stick.x&&!stick.y)motion(true)},t);
+}
+/* Repeat the current value while moving, in case the hub missed one */
+setInterval(()=>{if(link&&(stick.x||stick.y)&&Date.now()-(sent.get('drive')||0)>450)motion(true)},150);
+
+const pad=$('pad'); let finger=null;
+const aim=e=>{const r=pad.getBoundingClientRect(),R=r.width/3;let x=(e.clientX-r.left-r.width/2)/R,y=-(e.clientY-r.top-r.height/2)/R;const m=Math.max(1,Math.hypot(x,y));setStick(x/m,y/m)};
+pad.addEventListener('pointerdown',e=>{if(finger!==null)return;finger=e.pointerId;try{pad.setPointerCapture(finger)}catch{}aim(e);e.preventDefault()});
+pad.addEventListener('pointermove',e=>{if(e.pointerId===finger)aim(e)});
+for(const t of ['pointerup','pointercancel','lostpointercapture'])pad.addEventListener(t,e=>{if(e.pointerId===finger)halt()});
+const held=new Set(), arrows={ArrowUp:[0,1],ArrowDown:[0,-1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
+const keys=()=>{let x=0,y=0;for(const k of held){x+=arrows[k][0];y+=arrows[k][1]}x||y?setStick(x,y):halt()};
+addEventListener('keydown',e=>{if(e.key===' '&&e.target===pad||e.key==='Escape'){halt();e.preventDefault()}
+  else if(arrows[e.key]&&!/INPUT|SELECT/.test(e.target.tagName)){e.preventDefault();if(!e.repeat){held.add(e.key);keys()}}});
+addEventListener('keyup',e=>{if(held.delete(e.key))keys()});
+addEventListener('blur',halt); addEventListener('pagehide',halt);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)halt();else awake()});
+
+/* Works while another finger is on the stick, where iPhones skip "click" */
+const tap=(el,fn)=>{let id=null;
+  el.addEventListener('pointerdown',e=>{id=e.pointerId}); el.addEventListener('pointercancel',()=>{id=null});
+  el.addEventListener('pointerup',e=>{if(e.pointerId===id){id=null;fn()}});
+  el.addEventListener('click',e=>{if(e.detail===0)fn()})};
+$('stop').addEventListener('pointerdown',halt); tap($('stop'),halt);
+
+/* ---------- Sounds ---------- */
+const SOUNDS=[['Beep',21],['Bleep',22],['Whistle',20],['Cheery',17],['Excited',18],['Wow',8],['Love you',23],['Surprise',12],['Chatter',24],['Chitter',25],['Story',10],['Thinking',0],['Dubious',2],['Worried',4],['Sad',16],['Falling',19],['Scold',26],['Grump',27],['Raspberry',6],['Scream',15],['Start-up',14],['Start-up 2',1]];
+function sound(n,from){
+  if(!link&&from!=='sensor')note('Connect to the droid first, or press Demo to try the controls.');
+  if(rec&&from!=='replay')rec.steps.push([Date.now()-rec.t0,'s',n]);
+  if(!link)return; if(sounds.length>2)sounds.shift(); sounds.push(frame(CMD.sound,[n])); pump();
+}
+for(const [name,n] of SOUNDS){const b=document.createElement('button');b.textContent=name;b.dataset.n=n;tap(b,()=>sound(n));$('board').append(b)}
+
+/* ---------- Moves ---------- */
+let rec=null, playing=0, saved=load('droid.moves',[]);
+const recText=()=>{$('rec').textContent=rec?'Finish':'Record';$('play').textContent=playing?'Stop replay':'Replay';
+  $('recinfo').textContent=rec?'Recording…':saved.length?`Saved routine: ${(saved.at(-1)[0]/1000).toFixed(1)} seconds`:'Nothing recorded yet.'};
+function finishRec(){if(!rec)return;const {steps,t0}=rec;clearTimeout(rec.timer);rec=null;
+  if(steps.length){steps.push([Date.now()-t0,'m',0,0]);saved=steps;store('droid.moves',saved)}recText()}
+function endReplay(){if(playing){playing=0;recText()}}
+async function replay(){
+  finishRec(); if(!saved.length)return; if(!link)return note('Connect to the droid first, or press Demo to try the controls.');
+  const run=playing=Date.now(); recText();
+  for(const [t,k,a,b] of saved){
+    while(playing===run&&Date.now()-run<t)await wait(Math.min(50,Math.max(1,t-(Date.now()-run))));
+    if(playing!==run)return;
+    k==='m'?setStick(a,b,'replay'):sound(a,'replay');
+  }
+  halt();
+}
+tap($('rec'),()=>{if(rec)return finishRec();if(playing)halt();rec={t0:Date.now(),steps:[],timer:setTimeout(finishRec,60000)};recText()});
+tap($('play'),()=>playing?halt():replay());
+tap($('clear'),()=>{if(playing)halt();if(rec)clearTimeout(rec.timer);rec=null;saved=[];store('droid.moves',saved);recText()});
+
+/* ---------- Light and sensor ---------- */
+for(const [name,r,g,b] of [['Blue',0,0,255],['Red',255,0,0],['Green',0,255,0],['Yellow',255,160,0],['Purple',160,0,255],['White',255,255,255],['Off',0,0,0]]){
+  const e=document.createElement('button');e.style.background=`rgb(${r},${g},${b})`;e.setAttribute('aria-label',name);e.title=name;
+  tap(e,()=>{if(link)put('light',frame(CMD.light,[r,g,b]));else note('Connect to the droid first, or press Demo to try the controls.')});$('swatches').append(e)}
+function onInput(bytes){
+  const m=parse(bytes); if(!m||m.cmd!==CMD.input||!m.data.length||!$('sense').checked)return;
+  const v=m.data.at(-1), was=near; $('level').value=v;
+  near=near?v>cfg.limit-10:v>=cfg.limit;
+  if(near!==was){if(near&&cfg.chirp)sound(12,'sensor');motion(true)}
+}
+setInterval(()=>{if(link&&$('sense').checked&&!slots.has('poll'))put('poll',frame(CMD.input))},250);
+$('sense').addEventListener('change',()=>{near=false;$('level').value=0;motion(true)});
+
+/* ---------- Connecting ---------- */
+const show=()=>{$('status').textContent=link?link.name:'Not connected';$('connect').textContent=link&&!link.demo?'Disconnect':'Connect';$('demo').hidden=!!link&&!link.demo;$('demo').textContent=link?.demo?'End demo':'Demo'};
+let lock=null; async function awake(){try{if(link)lock=await navigator.wakeLock?.request('screen')}catch{}}
+function attach(l){link=l;fails=0;slots.clear();sounds.length=0;near=false;note('');show();awake();log(l.name);stick={x:0,y:0};motion(true)}
+function drop(why){const l=link;link=null;slots.clear();sounds.length=0;endReplay();setStick(0,0);if(l){try{l.close()}catch{}log('Disconnected')}
+  try{lock?.release()}catch{}show();note(why)}
+async function leave(){halt();for(let i=0;i<20&&(busy||slots.size);i++)await wait(50);drop()}
+async function connect(){
+  if(link&&!link.demo)return leave();
+  if(link)drop();
+  if(self!==top)return note('This preview can\'t use Bluetooth, so only Demo works here.');
+  if(!navigator.bluetooth)return note('This browser can\'t use Bluetooth. On an iPad or iPhone, open this page in the free Bluefy app. On Android or a computer, use Chrome.');
+  let dev;
+  try{
+    note('');$('status').textContent='Choose “w32 ControlHub”…';
+    dev=await navigator.bluetooth.requestDevice({filters:[{services:[SERVICE]},{name:'w32 ControlHub'}],optionalServices:[SERVICE]});
+    $('status').textContent='Connecting…';
+    const gatt=await dev.gatt.connect(), ch=await (await gatt.getPrimaryService(SERVICE)).getCharacteristic(CONTROL);
+    const mine={name:'Connected to '+(dev.name||'droid'),write:b=>ch.writeValueWithResponse?ch.writeValueWithResponse(b):ch.writeValue(b),close:()=>dev.gatt.disconnect()};
+    dev.addEventListener('gattserverdisconnected',()=>{if(link===mine)drop('The droid disconnected. Check its battery, then connect again.')});
+    try{ch.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value;if(link===mine)onInput(new Uint8Array(v.buffer,v.byteOffset,v.byteLength))});await ch.startNotifications()}
+    catch(e){log('Sensor updates unavailable: '+e.message)}
+    attach(mine); sound(21);
+  }catch(e){
+    try{dev?.gatt.disconnect()}catch{}
+    log('Connect failed: '+e.message);show();
+    note(e.name==='NotFoundError'?'No droid chosen. Switch the droid on, keep it close, and try again.':'Could not connect: '+e.message+'. Switch the droid off and on, then try again.');
+  }
+}
+function demo(){
+  if(link?.demo)return leave();
+  attach({demo:true,name:'Demo, no droid connected',close(){},async write(b){await wait(15);const m=parse(b);
+    if(m.cmd===CMD.input)onInput(frame(CMD.input,[0,Math.round(128+100*Math.sin(Date.now()/1500))]));
+    else log('Would send '+[...b].map(x=>x.toString(16).padStart(2,'0')).join(' '))}});
+}
+$('connect').addEventListener('click',connect); $('demo').addEventListener('click',demo);
+
+/* ---------- Tabs and settings ---------- */
+const tabs=[...document.querySelectorAll('nav button')];
+for(const t of tabs)tap(t,()=>{for(const o of tabs){o.setAttribute('aria-selected',o===t);$('t-'+o.dataset.tab).hidden=o!==t}});
+const labels=()=>{$('speedv').textContent=cfg.speed+'%';$('trimv').textContent=cfg.trim?`${Math.abs(cfg.trim)} ${cfg.trim<0?'left':'right'}`:'centred'};
+for(const id of ['speed','trim','limit','flipd','flips','swap','chirp','guard']){
+  const e=$(id), box=e.type==='checkbox'; box?e.checked=cfg[id]:e.value=cfg[id];
+  e.addEventListener('input',()=>{cfg[id]=box?e.checked:+e.value;store('droid.cfg',cfg);labels();motion(true)});
+}
+labels();recText();show();
+window.droidProtocol={frame,parse,crc16,CMD};
+}
+</script>
+</body>
+</html>
